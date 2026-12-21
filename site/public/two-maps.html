@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Two maps</title>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <h1>Map demo</h1>
+    <nav aria-label="Pages"><a href="/">Capitals of Europe</a><a href="/two-maps.html" aria-current="page">Two maps</a></nav>
+  </header>
+  <main>
+    <div class="maps">
+      <section>
+        <h2 id="overview-title">Overview</h2>
+        <div id="overview" class="map" aria-labelledby="overview-title"></div>
+      </section>
+      <section>
+        <h2>Paris sights</h2>
+        <div id="sights" class="map" aria-label="Paris sights"></div>
+      </section>
+    </div>
+  </main>
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script>
+    // Two maps held in global variables, as many pages do.
+    var tiles = function () {
+      return L.tileLayer('/tiles/light/{z}/{x}/{y}.svg', { minZoom: 2, maxZoom: 16, attribution: 'Grid tiles drawn by the test app' });
+    };
+    var overview = L.map('overview', { center: [48.86, 2.34], zoom: 5, minZoom: 2, maxZoom: 9, layers: [tiles()] });
+    L.rectangle([[48.83, 2.27], [48.88, 2.38]], { color: '#c62828', weight: 2 }).addTo(overview);
+
+    var sights = L.map('sights', { center: [48.857, 2.32], zoom: 13, minZoom: 11, maxZoom: 16, layers: [tiles()] });
+    [
+      ['Eiffel Tower', [48.8584, 2.2945], 'An iron tower of 1889, 330 metres high.'],
+      ['Louvre', [48.8606, 2.3376], 'The largest art museum in the world.'],
+      ['Notre-Dame', [48.853, 2.3499], 'A cathedral on the Ile de la Cite.']
+    ].forEach(function (sight) {
+      L.marker(sight[1], { title: sight[0], alt: sight[0] }).bindPopup('<h3>' + sight[0] + '</h3><p>' + sight[2] + '</p>').addTo(sights);
+    });
+  </script>
+</body>
+</html>

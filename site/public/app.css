@@ -1,0 +1,14 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: #1f2933; background: #fafafa; }
+header { padding: 12px 24px; background: #1f2933; color: #fff; display: flex; gap: 24px; align-items: baseline; }
+header h1 { margin: 0; font-size: 20px; }
+header nav a { color: #cfe3ff; margin-right: 16px; }
+header nav a[aria-current="page"] { color: #fff; font-weight: 600; text-decoration: none; }
+main { padding: 16px 24px; }
+.map { height: 520px; width: 100%; border: 1px solid #c8cdd3; }
+.maps { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.maps .map { height: 420px; }
+.places { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+.places button { padding: 6px 12px; }
+.leaflet-popup-content h3 { margin: 0 0 4px; font-size: 15px; }
+.leaflet-popup-content p { margin: 0; }
