@@ -1,0 +1,15 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Danube", "description": "A rough course of the river, drawn for the test app.", "colour": "#1565c0" },
+      "geometry": { "type": "LineString", "coordinates": [[8.5, 48.0], [10.9, 48.7], [12.1, 49.0], [13.5, 48.6], [16.4, 48.2], [17.1, 48.1], [18.9, 47.8], [19.0, 46.0], [20.3, 45.2], [22.6, 44.6], [25.4, 43.7], [28.0, 44.2], [29.6, 45.2]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Rhine", "description": "A rough course of the river, drawn for the test app.", "colour": "#0277bd" },
+      "geometry": { "type": "LineString", "coordinates": [[9.6, 47.5], [7.6, 47.6], [8.2, 49.0], [8.3, 50.0], [7.6, 50.4], [6.9, 51.0], [6.6, 51.8], [5.9, 51.9], [4.1, 51.9]] }
+    }
+  ]
+}

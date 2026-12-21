@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Capitals of Europe</title>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <h1>Map demo</h1>
+    <nav aria-label="Pages"><a href="/" aria-current="page">Capitals of Europe</a><a href="/two-maps.html">Two maps</a></nav>
+  </header>
+  <main>
+    <h2 id="capitals-title">Capitals of Europe</h2>
+    <p>Six capitals, two mountain ranges and two rivers. Choose the background and the layers in the layers control.</p>
+    <div id="capitals-map" class="map" aria-labelledby="capitals-title"></div>
+    <div class="places" role="group" aria-label="Places">
+      <button type="button" data-place="Paris">Show Paris</button>
+      <button type="button" data-place="Rome">Show Rome</button>
+      <button type="button" data-place="all">Show all capitals</button>
+    </div>
+  </main>
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/capitals.js"></script>
+</body>
+</html>
