@@ -58,7 +58,7 @@ When(/^(?:I |we )*zoom (in|out) on the (?:"([^"]*)" )?map(?: (\d+) times)?$/, as
       });
     }
     const before = object ? (await h.view(this, map)).zoom : null;
-    await h.act(this, `zoom ${direction} on`, h.mapLabel(name), 'Is a popup or another control over the zoom buttons?', (timeout) => button.click({ timeout }));
+    await h.click(this, button, `Zoom ${direction}`, 'Is a popup or another control over the zoom buttons?');
     await zoomedTo(this, map, before === null ? null : before + (direction === 'in' ? 1 : -1));
   }
 });

@@ -144,7 +144,7 @@ When(/^(?:I |we )*click the marker "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, a
   if (!found.inView) {
     throw h.fail(this, { message: `The marker "${label}" is out of the view of ${h.mapLabel(name)}.`, hint: 'Zoom out or drag the map until the marker is in view.' });
   }
-  await h.act(this, 'click the marker', label, 'Is a popup or a control over it? Close the popup first: When I close the popup', (timeout) => found.locator.click({ timeout }));
+  await h.click(this, found.locator, label, 'Is a popup or a control over it? Close the popup first: When I close the popup');
   await h.settle(this, map, false);
 });
 

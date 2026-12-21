@@ -33,7 +33,7 @@ When(/^(?:I |we )*open the popup of the marker "([^"]*)"(?: on the (?:"([^"]*)" 
   if (!found.inView) {
     throw h.fail(this, { message: `The marker "${label}" is out of the view of ${h.mapLabel(name)}.`, hint: 'Zoom out or drag the map until the marker is in view.' });
   }
-  await h.act(this, 'click the marker', label, 'Is a popup or a control over it? Close the popup first: When I close the popup', (timeout) => found.locator.click({ timeout }));
+  await h.click(this, found.locator, label, 'Is a popup or a control over it? Close the popup first: When I close the popup');
   await openPopup(this, map, `the marker "${label}"`);
 });
 
@@ -121,7 +121,7 @@ When(/^(?:I |we )*close the popup(?: on the (?:"([^"]*)" )?map)?$/, async functi
   if (!(await button.count())) {
     throw h.fail(this, { message: `The popup on ${h.mapLabel(name)} has no close button.`, hint: 'A popup made with closeButton: false closes with a click on the map.' });
   }
-  await h.act(this, 'close the popup on', h.mapLabel(name), 'Is something over its close button?', (timeout) => button.click({ timeout }));
+  await h.click(this, button, 'Close popup', 'Is something over its close button?');
   if (!(await h.popupState(this, map, true))) {
     throw h.fail(this, { message: `The popup on ${h.mapLabel(name)} did not close.`, hint: 'Its close button was pressed.' });
   }
