@@ -4,7 +4,6 @@
   "private": true,
   "description": "The test app of @webship-js/leaflet-steps: pages with maps (markers, popups, tooltips, a layers control, GeoJSON shapes), served with tiles the app draws itself.",
   "license": "MIT",
-  "type": "module",
   "scripts": {
     "start": "node serve.mjs"
   },
