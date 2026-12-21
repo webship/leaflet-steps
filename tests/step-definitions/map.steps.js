@@ -8,7 +8,6 @@
 // id).
 
 const { Then, When } = require('@cucumber/cucumber');
-const { friendly } = require('webship-js/tests/step-definitions/webship');
 const h = require('./map-helpers');
 
 /**
@@ -29,7 +28,7 @@ Then(/^the (?:"([^"]*)" )?map should be shown$/, async function (name) {
     return { width: element.clientWidth, height: element.clientHeight };
   });
   if (!size.width || !size.height) {
-    throw friendly({
+    throw h.fail(this, {
       message: `${h.capital(h.mapLabel(name))} has no size (${size.width} × ${size.height} pixels).`,
       hint: 'A map needs a height in the page\'s CSS; without one it draws nothing.',
     });
@@ -37,7 +36,7 @@ Then(/^the (?:"([^"]*)" )?map should be shown$/, async function (name) {
   await h.settle(this, map, true);
   const tiles = await h.read(this, map, ({ i }) => window.__webshipMapEls()[i].querySelectorAll('img.leaflet-tile-loaded').length);
   if (!tiles) {
-    throw friendly({ message: `${h.capital(h.mapLabel(name))} shows no tile.`, hint: 'The map has no base layer, or its tiles are not images.' });
+    throw h.fail(this, { message: `${h.capital(h.mapLabel(name))} shows no tile.`, hint: 'The map has no base layer, or its tiles are not images.' });
   }
 });
 
@@ -56,7 +55,7 @@ Then(/^the page should show (\d+|no) maps?$/, async function (wanted) {
   const ok = await h.until(this, null, ({ n: expected }) => window.__webshipMapEls().length === expected, { n });
   if (!ok) {
     const names = await h.mapNames(this);
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected the page to show ${h.plural(n, 'map')}, but it shows ${names.length}: ${h.listed(names)}.`,
       hint: 'A map counts when it is visible.',
     });
@@ -85,7 +84,7 @@ Then(/^the credits of the (?:"([^"]*)" )?map should( not)? read "([^"]*)"$/, asy
   }, { text, not: !!not });
   if (!ok) {
     const credits = await h.read(this, map, readCredits);
-    throw friendly({
+    throw h.fail(this, {
       message: credits === null
         ? `${h.capital(h.mapLabel(name))} shows no credits.`
         : `Expected the credits of ${h.mapLabel(name)} ${not ? 'not ' : ''}to read "${text}". They read "${credits}".`,
@@ -105,13 +104,11 @@ Then(/^the credits of the (?:"([^"]*)" )?map should( not)? read "([^"]*)"$/, asy
  * Example #4: And we drag the map 80 pixels down
  * Example #5: When I drag the "Paris sights" map 120 pixels to the left
  */
-When(/^(?:I |we )?drag the (?:"([^"]*)" )?map (\d+) pixels (to the left|to the right|up|down)$/, async function (name, pixels, direction) {
+When(/^(?:I |we )*drag the (?:"([^"]*)" )?map (\d+) pixels (to the left|to the right|up|down)$/, async function (name, pixels, direction) {
   const map = await h.findMap(this, name);
   await h.settle(this, map, false);
-  const box = await map.locator.boundingBox();
   const distance = Number(pixels);
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
+  const { x, y } = h.middle(await map.locator.boundingBox());
   const to = {
     'to the left': [x - distance, y],
     'to the right': [x + distance, y],

@@ -6,13 +6,12 @@
 // has role button and the name "Close popup".
 
 const { Then, When } = require('@cucumber/cucumber');
-const { friendly } = require('webship-js/tests/step-definitions/webship');
 const h = require('./map-helpers');
 
 /** Waits until a popup of a map is shown and the map at rest; fails when none opens. */
 async function openPopup(world, map, what) {
   if (!(await h.popupState(world, map, false))) {
-    throw friendly({ message: `No popup opened on ${h.mapLabel(map.name)}${what ? ` after a click on ${what}` : ''}.`, hint: 'Has it a popup bound to it?' });
+    throw h.fail(world, { message: `No popup opened on ${h.mapLabel(map.name)}${what ? ` after a click on ${what}` : ''}.`, hint: 'Has it a popup bound to it?' });
   }
   await h.settle(world, map, false);
 }
@@ -27,14 +26,14 @@ async function openPopup(world, map, what) {
  * Example #4: And I open the popup of the marker "Berlin" on the map
  * Example #5: When I open the popup of the marker "Notre-Dame" on the "Paris sights" map
  */
-When(/^(?:I |we )?open the popup of the marker "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
+When(/^(?:I |we )*open the popup of the marker "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
   const map = await h.findMap(this, name);
   await h.settle(this, map, false);
   const found = await h.marker(this, map, label);
   if (!found.inView) {
-    throw friendly({ message: `The marker "${label}" is out of the view of ${h.mapLabel(name)}.`, hint: 'Zoom out or drag the map until the marker is in view.' });
+    throw h.fail(this, { message: `The marker "${label}" is out of the view of ${h.mapLabel(name)}.`, hint: 'Zoom out or drag the map until the marker is in view.' });
   }
-  await found.locator.click();
+  await h.act(this, 'click the marker', label, 'Is a popup or a control over it? Close the popup first: When I close the popup', (timeout) => found.locator.click({ timeout }));
   await openPopup(this, map, `the marker "${label}"`);
 });
 
@@ -52,7 +51,7 @@ Then(/^the (?:"([^"]*)" )?map should show (a|no) popup$/, async function (name, 
   const none = which === 'no';
   if (!(await h.popupState(this, map, none))) {
     const open = await h.popup(this, map);
-    throw friendly({
+    throw h.fail(this, {
       message: none
         ? `Expected ${h.mapLabel(name)} to show no popup, but it shows one: "${open ? open.text : ''}".`
         : `Expected ${h.mapLabel(name)} to show a popup, but it shows none.`,
@@ -75,7 +74,7 @@ Then(/^the popup(?: on the (?:"([^"]*)" )?map)? should( not)? read "([^"]*)"$/, 
   await openPopup(this, map);
   const open = await h.popup(this, map);
   if (h.holds(open.text, text) === !!not) {
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected the popup ${not ? 'not ' : ''}to read "${text}". It reads "${open.text}".`,
       hint: 'The popup\'s text is all the text of its content, white space aside.',
     });
@@ -96,7 +95,7 @@ Then(/^the popup(?: on the (?:"([^"]*)" )?map)? should have the heading "([^"]*)
   await openPopup(this, map);
   const open = await h.popup(this, map);
   if (!h.same(open.heading, heading)) {
-    throw friendly({
+    throw h.fail(this, {
       message: open.heading
         ? `Expected the popup to have the heading "${heading}". Its heading is "${open.heading}".`
         : `Expected the popup to have the heading "${heading}", but it has no heading. It reads "${open.text}".`,
@@ -114,17 +113,17 @@ Then(/^the popup(?: on the (?:"([^"]*)" )?map)? should have the heading "([^"]*)
  * Example #4: And I close the popup on the map
  * Example #5: When I close the popup on the "Overview" map
  */
-When(/^(?:I |we )?close the popup(?: on the (?:"([^"]*)" )?map)?$/, async function (name) {
+When(/^(?:I |we )*close the popup(?: on the (?:"([^"]*)" )?map)?$/, async function (name) {
   const map = await h.findMap(this, name);
   await openPopup(this, map);
   const button = map.locator.getByRole('button', { name: 'Close popup', exact: true })
     .or(map.locator.locator('.leaflet-popup-close-button')).first();
   if (!(await button.count())) {
-    throw friendly({ message: `The popup on ${h.mapLabel(name)} has no close button.`, hint: 'A popup made with closeButton: false closes with a click on the map.' });
+    throw h.fail(this, { message: `The popup on ${h.mapLabel(name)} has no close button.`, hint: 'A popup made with closeButton: false closes with a click on the map.' });
   }
-  await button.click();
+  await h.act(this, 'close the popup on', h.mapLabel(name), 'Is something over its close button?', (timeout) => button.click({ timeout }));
   if (!(await h.popupState(this, map, true))) {
-    throw friendly({ message: `The popup on ${h.mapLabel(name)} did not close.`, hint: 'Its close button was pressed.' });
+    throw h.fail(this, { message: `The popup on ${h.mapLabel(name)} did not close.`, hint: 'Its close button was pressed.' });
   }
   await h.settle(this, map, false);
 });

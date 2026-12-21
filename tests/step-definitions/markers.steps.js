@@ -5,7 +5,6 @@
 // clicked and pointed at; and the tooltips that pointing shows.
 
 const { Then, When } = require('@cucumber/cucumber');
-const { friendly } = require('webship-js/tests/step-definitions/webship');
 const h = require('./map-helpers');
 
 /** Waits until the number of markers (all, or in view) is `n`; fails with the markers there are. */
@@ -19,8 +18,8 @@ async function expectMarkers(world, map, n, inView) {
       if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
       if (!onlyInView) return true;
       const rect = icon.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
+      const x = rect.left + rect.width / 2; // the middle of the icon (geometry, not a wait)
+      const y = rect.top + rect.height / 2; // the middle of the icon (geometry, not a wait)
       return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
     });
     return shown.length === wanted;
@@ -28,7 +27,7 @@ async function expectMarkers(world, map, n, inView) {
   if (!ok) {
     const all = await h.markers(world, map);
     const counted = inView ? all.filter((one) => one.inView) : all;
-    throw friendly({
+    throw h.fail(world, {
       message: `Expected ${inView ? `the view of ${h.mapLabel(map.name)}` : h.mapLabel(map.name)} to show ${h.plural(n, 'marker')}, but it shows ${counted.length}: ${h.listed(counted.map((one) => one.name))}.`,
       hint: inView
         ? `A marker is in view when its middle is inside the map. Out of view: ${h.listed(all.filter((one) => !one.inView).map((one) => one.name))}.`
@@ -84,7 +83,7 @@ Then(/^the (?:"([^"]*)" )?map should have the markers "([^"]*)"$/, async functio
   const all = await h.markers(this, map);
   const missing = wanted.filter((one) => !all.some((item) => h.same(item.name, one)));
   if (missing.length) {
-    throw friendly({
+    throw h.fail(this, {
       message: `${h.capital(h.mapLabel(name))} has no marker ${h.listed(missing)}.`,
       hint: `The map has the markers ${h.listed(all.map((one) => one.name))}. A marker is found by its alternative text.`,
     });
@@ -112,8 +111,8 @@ Then(/^the (?:"([^"]*)" )?map view should( not)? show the marker "([^"]*)"$/, as
       if (norm(icon.getAttribute('alt') || icon.getAttribute('title') || icon.getAttribute('aria-label')) !== norm(wanted)) return false;
       if (getComputedStyle(icon).display === 'none') return false;
       const rect = icon.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
+      const x = rect.left + rect.width / 2; // the middle of the icon (geometry, not a wait)
+      const y = rect.top + rect.height / 2; // the middle of the icon (geometry, not a wait)
       return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
     });
     return absent ? !seen : seen;
@@ -121,7 +120,7 @@ Then(/^the (?:"([^"]*)" )?map view should( not)? show the marker "([^"]*)"$/, as
   if (!ok) {
     const all = await h.markers(this, map);
     const one = all.find((item) => h.same(item.name, label));
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected the view of ${h.mapLabel(name)} ${not ? 'not ' : ''}to show the marker "${label}", but it ${not ? 'does' : (one ? 'is out of view' : 'is not on the map')}.`,
       hint: `In view: ${h.listed(all.filter((item) => item.inView).map((item) => item.name))}; out of view: ${h.listed(all.filter((item) => !item.inView).map((item) => item.name))}.`,
     });
@@ -138,14 +137,14 @@ Then(/^the (?:"([^"]*)" )?map view should( not)? show the marker "([^"]*)"$/, as
  * Example #4: And I click the marker "Vienna" on the map
  * Example #5: When I click the marker "Eiffel Tower" on the "Paris sights" map
  */
-When(/^(?:I |we )?click the marker "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
+When(/^(?:I |we )*click the marker "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
   const map = await h.findMap(this, name);
   await h.settle(this, map, false);
   const found = await h.marker(this, map, label);
   if (!found.inView) {
-    throw friendly({ message: `The marker "${label}" is out of the view of ${h.mapLabel(name)}.`, hint: 'Zoom out or drag the map until the marker is in view.' });
+    throw h.fail(this, { message: `The marker "${label}" is out of the view of ${h.mapLabel(name)}.`, hint: 'Zoom out or drag the map until the marker is in view.' });
   }
-  await found.locator.click();
+  await h.act(this, 'click the marker', label, 'Is a popup or a control over it? Close the popup first: When I close the popup', (timeout) => found.locator.click({ timeout }));
   await h.settle(this, map, false);
 });
 
@@ -158,14 +157,14 @@ When(/^(?:I |we )?click the marker "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, a
  * Example #4: And I point at the marker "Rome" on the map
  * Example #5: When I point at the marker "Madrid"
  */
-When(/^(?:I |we )?point at the marker "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
+When(/^(?:I |we )*point at the marker "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
   const map = await h.findMap(this, name);
   await h.settle(this, map, false);
   const found = await h.marker(this, map, label);
   if (!found.inView) {
-    throw friendly({ message: `The marker "${label}" is out of the view of ${h.mapLabel(name)}.`, hint: 'Zoom out or drag the map until the marker is in view.' });
+    throw h.fail(this, { message: `The marker "${label}" is out of the view of ${h.mapLabel(name)}.`, hint: 'Zoom out or drag the map until the marker is in view.' });
   }
-  await found.locator.hover();
+  await h.act(this, 'point at the marker', label, 'Is a popup or a control over it? Close the popup first: When I close the popup', (timeout) => found.locator.hover({ timeout }));
 });
 
 /**
@@ -189,7 +188,7 @@ Then(/^the (?:"([^"]*)" )?map should( not)? show the tooltip "([^"]*)"$/, async 
   }, { text, not: !!not });
   if (!ok) {
     const shown = await h.tooltips(this, map);
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected ${h.mapLabel(name)} ${not ? 'not ' : ''}to show the tooltip "${text}". It shows ${shown.length ? `the tooltips ${h.listed(shown)}` : 'no tooltip'}.`,
       hint: 'A tooltip shows while the pointer is over its marker or shape (When I point at the marker "…"), or all the time when it is permanent.',
     });

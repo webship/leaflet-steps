@@ -28,21 +28,68 @@
 // (the zoom class of the map pane, the map's own flags), nothing drags it, and
 // its map pane is at the same place on two reads in a row.
 
-const { friendly, pollPage } = require('webship-js/tests/step-definitions/webship');
+const { failure, humanize, pollPage } = require('webship-js/tests/step-definitions/webship');
 
 /** The element of a map: the container the library makes of the page's element. */
 const MAP_SELECTOR = '.leaflet-container';
 
 /**
- * The wait budget of one wait: `minWaitTime.page` of cucumber.js (this pack's
- * cucumber.js sets 10 seconds; the README says why). Kept below webship-js's
- * step timeout.
+ * The wait budget of one wait when nothing is configured: 10 seconds (tiles
+ * after a zoom, a flight), well below webship-js's 45-second step timeout.
+ */
+const DEFAULT_WAIT = 10000;
+
+/**
+ * The wait budget of one wait, from configuration: `WEBSHIP_LEAFLET_WAIT`
+ * (seconds), then `worldParameters.leaflet.wait` (seconds) of cucumber.js,
+ * then `minWaitTime.page` (milliseconds), then `DEFAULT_WAIT`. Waiting for
+ * webship-js's own `waitBudget` (gap G2).
  *
  * @param {object} world
  * @returns {number}
  */
 function budget(world) {
-  return (world && world.minWaitTime && world.minWaitTime.page) || 0;
+  const seconds = Number(process.env.WEBSHIP_LEAFLET_WAIT)
+    || Number(world && world.parameters && world.parameters.leaflet && world.parameters.leaflet.wait);
+  if (seconds > 0) return seconds * 1000;
+  const page = Number(world && world.minWaitTime && world.minWaitTime.page);
+  return page > 0 ? page : DEFAULT_WAIT;
+}
+
+/**
+ * A failure for the tester: what was looked for, what was found, the page and
+ * a hint (webship-js's `failure`), no call log and no stack.
+ *
+ * @param {object} world
+ * @param {{ message: string, hint?: string, found?: string }} details
+ * @returns {Error}
+ */
+function fail(world, { message, hint, found }) {
+  return failure(world.page, message, { found, hint });
+}
+
+/**
+ * A press, a click or a pointer move through Playwright's actionability, within
+ * the wait budget, that says what could not be done and why. The shape of
+ * webship-js's `actOrExplain`, which it does not export yet (gap G3).
+ *
+ * @param {object} world
+ * @param {string} what    - "click the marker", "zoom in on the map"...
+ * @param {string} target  - What a person calls the thing.
+ * @param {string} hint    - The next thing to try.
+ * @param {(timeout: number) => Promise<unknown>} run
+ */
+async function act(world, what, target, hint, run) {
+  try {
+    await run(budget(world));
+  } catch (error) {
+    throw fail(world, { message: `Could not ${what} "${target}".`, found: humanize(error), hint });
+  }
+}
+
+/** The middle of a bounding box, in page pixels. */
+function middle(box) {
+  return { x: box.x + box.width * 0.5, y: box.y + box.height * 0.5 };
 }
 
 /** White space collapsed and trimmed. */
@@ -101,13 +148,15 @@ function mapLabel(name) {
  * - `__webshipMapEls()`: the visible map elements, in page order;
  * - `__webshipMapNames(element)`: aria-label, the text aria-labelledby points
  *   to, title and id;
- * - `__webshipMapOf(element)`: the map object of a map element, or null:
- *   1. a value of `window` whose `_container` is the element (a page that
- *      keeps its map in a global variable);
- *   2. else, with the library's global object, the map that handles one
- *      synthetic `keyup` on the element: the map class's `_fireDOMEvent` (the
- *      method every DOM event of a map goes through) is wrapped for that one
- *      event, then put back. A released key does nothing on a map.
+ * - `__webshipMapOf(element)`: the map object of a map element, or null: the
+ *   one found before, or a value of `window` whose `_container` is the
+ *   element (a page that keeps its map in a global variable);
+ * - `__webshipMapArm(element)`, `__webshipMapDisarm()`: with the library's
+ *   global object, the map class's `_fireDOMEvent` (the method every DOM
+ *   event of a map goes through) is wrapped until the map of the element
+ *   handles one real event, then put back. `findMap` gives it that event: a
+ *   press of Shift on the map, which does nothing on a map (see
+ *   `reachMapObject`).
  *   The map found is kept on the element for the next reads.
  * - `__webshipMapRest(element)`: what the page shows of the map's motion and
  *   tiles, and whether it is at rest (the same place as on the last read).
@@ -125,33 +174,42 @@ async function mapProbe(world) {
         .map((text) => String(text || '').replace(/\s+/g, ' ').trim());
     };
     window.__webshipMapOf = (element) => {
+      if (!element) return null;
       if (element.__webshipMap && element.__webshipMap._container === element) return element.__webshipMap;
-      let found = null;
       for (const key of Object.keys(window)) {
         let value;
         try { value = window[key]; } catch (error) { continue; }
         if (value && typeof value === 'object' && value._container === element && typeof value.getZoom === 'function') {
-          found = value;
-          break;
+          element.__webshipMap = value;
+          return value;
         }
       }
+      return null;
+    };
+    const mapClass = () => {
       const library = window.L;
       const Klass = library && (library.Map || library.LeafletMap);
-      const proto = Klass && Klass.prototype;
-      if (!found && proto && typeof proto._fireDOMEvent === 'function') {
-        const original = proto._fireDOMEvent;
-        proto._fireDOMEvent = function wrapped(...args) {
-          if (this._container === element) found = this;
-          return original.apply(this, args);
-        };
-        try {
-          element.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
-        } finally {
-          proto._fireDOMEvent = original;
+      return Klass && Klass.prototype && typeof Klass.prototype._fireDOMEvent === 'function' ? Klass.prototype : null;
+    };
+    window.__webshipMapDisarm = () => {
+      const proto = mapClass();
+      if (proto && proto._fireDOMEvent.__webshipOriginal) proto._fireDOMEvent = proto._fireDOMEvent.__webshipOriginal;
+    };
+    window.__webshipMapArm = (element) => {
+      const proto = mapClass();
+      if (!proto) return false;
+      window.__webshipMapDisarm();
+      const original = proto._fireDOMEvent;
+      const wrapped = function wrapped(...args) {
+        if (this._container === element) {
+          element.__webshipMap = this;
+          window.__webshipMapDisarm();
         }
-      }
-      if (found) element.__webshipMap = found;
-      return found;
+        return original.apply(this, args);
+      };
+      wrapped.__webshipOriginal = original;
+      proto._fireDOMEvent = wrapped;
+      return true;
     };
     window.__webshipMapRest = (element) => {
       const pane = element.querySelector('.leaflet-map-pane');
@@ -221,12 +279,12 @@ async function findMap(world, name) {
   const names = await mapNames(world);
   if (!found) {
     if (!names.length) {
-      throw friendly({
+      throw fail(world, {
         message: `The page shows no map${name ? ` "${name}"` : ''}.`,
         hint: 'A map is the element the map library draws in (class "leaflet-container"). Is this the right page, and has its script run?',
       });
     }
-    throw friendly({
+    throw fail(world, {
       message: `The page shows no map "${name}".`,
       hint: `A map is found by its aria-label, the text its aria-labelledby points to, its title or its id. The page shows the maps ${listed(names)}.`,
     });
@@ -238,12 +296,34 @@ async function findMap(world, name) {
       return window.__webshipMapEls().findIndex((element) => window.__webshipMapNames(element).some((text) => norm(text) === norm(wanted)));
     }, name);
   } else if (names.length > 1) {
-    throw friendly({
+    throw fail(world, {
       message: `The page shows ${names.length} maps; the step names none.`,
       hint: `Name the map in the step (the "Overview" map). The page shows the maps ${listed(names)}.`,
     });
   }
-  return { index, name: name || '', locator: world.page.locator(MAP_SELECTOR).filter({ visible: true }).nth(index) };
+  const map = { index, name: name || '', locator: world.page.locator(MAP_SELECTOR).filter({ visible: true }).nth(index) };
+  await reachMapObject(world, map);
+  return map;
+}
+
+/**
+ * Finds the map object of a map that is in no global variable, once: with the
+ * library's global object, a press of Shift on the map (a real key, through
+ * Playwright) goes through the map's own event handling, where the armed
+ * class method sees which map it is. Shift does nothing on a map.
+ */
+async function reachMapObject(world, map) {
+  const state = await read(world, map, ({ i }) => {
+    const element = window.__webshipMapEls()[i];
+    if (window.__webshipMapOf(element)) return 'found';
+    return window.__webshipMapArm(element) ? 'armed' : 'none';
+  });
+  if (state !== 'armed') return;
+  try {
+    await act(world, 'reach the map object of', mapLabel(map.name), 'Is something over the map?', (timeout) => map.locator.press('Shift', { timeout }));
+  } finally {
+    await world.page.evaluate(() => window.__webshipMapDisarm());
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -256,8 +336,8 @@ async function hasMapObject(world, map) {
 }
 
 /** The friendly error of a map whose map object the page gives no way to. */
-function noMapObject(map, what) {
-  return friendly({
+function noMapObject(world, map, what) {
+  return fail(world, {
     message: `The ${what} of ${mapLabel(map.name)} is not on the page.`,
     hint: 'The zoom level, the coordinates of the view and the names of shapes come from the map object. The steps reach it through a global variable that holds it, or through the library loaded as a global script (window.L). A page that bundles the library as a module and keeps the map to itself gives no way to it: keep the map in a global variable (window.map = map) in the test build.',
   });
@@ -265,7 +345,7 @@ function noMapObject(map, what) {
 
 /** Fails with `noMapObject` when the map object of a map cannot be reached. */
 async function needMapObject(world, map, what) {
-  if (!(await hasMapObject(world, map))) throw noMapObject(map, what);
+  if (!(await hasMapObject(world, map))) throw noMapObject(world, map, what);
 }
 
 /** The view of a map: zoom level, its limits, its centre and its bounds. Needs the map object. */
@@ -307,14 +387,14 @@ async function settle(world, map, strict) {
     const element = window.__webshipMapEls()[i];
     return element ? window.__webshipMapRest(element) : null;
   }).catch(() => null);
-  if (!state) throw friendly({ message: `${capital(mapLabel(map.name))} went from the page.`, hint: 'Did the page change?' });
+  if (!state) throw fail(world, { message: `${capital(mapLabel(map.name))} went from the page.`, hint: 'Did the page change?' });
   if (state.loading) {
-    throw friendly({
+    throw fail(world, {
       message: `${state.loading} of ${plural(state.tiles, 'tile')} of ${mapLabel(map.name)} did not load.`,
       hint: 'A tile that does not load is a tile server that does not answer: in CI, serve the tiles from the test site, never from a public tile server.',
     });
   }
-  throw friendly({ message: `${capital(mapLabel(map.name))} did not come to rest.`, hint: 'It kept zooming or moving for the whole wait budget (minWaitTime.page).' });
+  throw fail(world, { message: `${capital(mapLabel(map.name))} did not come to rest.`, hint: 'It kept zooming or moving for the whole wait budget (minWaitTime.page).' });
 }
 
 // ---------------------------------------------------------------------------
@@ -336,8 +416,8 @@ async function markers(world, map) {
       })
       .map((icon) => {
         const rect = icon.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
+        const x = rect.left + rect.width / 2; // the middle of the icon (geometry, not a wait)
+        const y = rect.top + rect.height / 2; // the middle of the icon (geometry, not a wait)
         return {
           name: (icon.getAttribute('alt') || icon.getAttribute('title') || icon.getAttribute('aria-label') || icon.textContent || '').replace(/\s+/g, ' ').trim(),
           inView: x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
@@ -357,7 +437,7 @@ async function marker(world, map, label) {
   const all = await markers(world, map);
   const index = all.findIndex((one) => same(one.name, label));
   if (!found || index < 0) {
-    throw friendly({
+    throw fail(world, {
       message: `${capital(mapLabel(map.name))} has no marker "${label}".`,
       hint: `A marker is found by its alternative text (the "alt" or "title" option of the marker). The map has the markers ${listed(all.map((one) => one.name))}.`,
     });
@@ -437,7 +517,11 @@ async function shapes(world, map) {
 
 module.exports = {
   MAP_SELECTOR,
+  DEFAULT_WAIT,
   budget,
+  fail,
+  act,
+  middle,
   clean,
   listed,
   same,

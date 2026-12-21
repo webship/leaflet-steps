@@ -9,7 +9,6 @@
 // inside that the shape itself is under, in view.
 
 const { Then, When } = require('@cucumber/cucumber');
-const { friendly } = require('webship-js/tests/step-definitions/webship');
 const h = require('./map-helpers');
 
 /** The shape `label` of a map (with the map object): whether it is in view; fails with the shapes there are. */
@@ -27,7 +26,7 @@ async function shape(world, map, label) {
   const all = await h.shapes(world, map);
   const one = all.named.find((item) => h.same(item.name, label));
   if (!one) {
-    throw friendly({
+    throw h.fail(world, {
       message: `${h.capital(h.mapLabel(map.name))} has no shape "${label}".`,
       hint: `A shape is found by the name, title or label in its feature's properties; a layer that is off draws none. The map draws the shapes ${h.listed(all.named.map((item) => item.name || '(no name)'))}.`,
     });
@@ -60,7 +59,7 @@ Then(/^the (?:"([^"]*)" )?map should have (\d+|no) shapes?$/, async function (na
   }, { n });
   if (!ok) {
     const all = await h.shapes(this, map);
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected ${h.mapLabel(name)} to have ${h.plural(n, 'shape')}, but it has ${all.count}${all.named ? `: ${h.listed(all.named.map((item) => item.name || '(no name)'))}` : ''}.`,
       hint: 'A shape counts when its layer is on; a layer that is off draws none.',
     });
@@ -77,7 +76,7 @@ Then(/^the (?:"([^"]*)" )?map should have (\d+|no) shapes?$/, async function (na
  * Example #4: And I click the shape "Old town" on the "Overview" map
  * Example #5: When I click the shape "Rhine"
  */
-When(/^(?:I |we )?click the shape "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
+When(/^(?:I |we )*click the shape "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
   const map = await h.findMap(this, name);
   await h.settle(this, map, false);
   await shape(this, map, label);
@@ -101,7 +100,7 @@ When(/^(?:I |we )?click the shape "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, as
     };
     const candidates = [];
     const own = path.getBoundingClientRect();
-    candidates.push([own.left + own.width / 2, own.top + own.height / 2]);
+    candidates.push([own.left + own.width / 2, own.top + own.height / 2]); // the middle of the shape's box (geometry, not a wait)
     const length = path.getTotalLength();
     const matrix = path.getScreenCTM();
     for (let n = 0; n < 60; n += 1) {
@@ -113,7 +112,7 @@ When(/^(?:I |we )?click the shape "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, as
     return { reason: candidates.some(([x, y]) => inside(x, y)) ? 'covered' : 'view' };
   }, { label });
   if (point.reason) {
-    throw friendly({
+    throw h.fail(this, {
       message: {
         view: `The shape "${label}" is out of the view of ${h.mapLabel(name)}.`,
         covered: `The shape "${label}" is covered where the map shows it.`,
@@ -144,7 +143,7 @@ Then(/^the (?:"([^"]*)" )?map view should( not)? show the shape "([^"]*)"$/, asy
   await h.settle(this, map, false);
   const one = await shape(this, map, label);
   if (one.inView === !!not) {
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected the view of ${h.mapLabel(name)} ${not ? 'not ' : ''}to show the shape "${label}", but it ${one.inView ? 'does' : 'does not'}.`,
       hint: 'A shape is in view when its bounds and the view\'s overlap.',
     });
@@ -171,7 +170,7 @@ Then(/^the (?:"([^"]*)" )?map view should( not)? show the place (-?\d+(?:\.\d+)?
   }, { lat: Number(lat), lng: Number(lng), not: !!not });
   if (!ok) {
     const v = await h.view(this, map);
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected the view of ${h.mapLabel(name)} ${not ? 'not ' : ''}to show the place ${lat}, ${lng}. It shows ${v.south.toFixed(4)}, ${v.west.toFixed(4)} to ${v.north.toFixed(4)}, ${v.east.toFixed(4)} (south-west to north-east), zoom level ${v.zoom}.`,
       hint: 'A place is latitude, longitude, in degrees.',
     });
@@ -197,11 +196,11 @@ Then(/^the (?:"([^"]*)" )?map should be cent(?:red|ered) on (-?\d+(?:\.\d+)?), ?
     const object = window.__webshipMapOf(element);
     const at = object.latLngToContainerPoint([y, x]);
     const size = object.getSize();
-    return Math.hypot(at.x - size.x / 2, at.y - size.y / 2) <= 10;
+    return Math.hypot(at.x - size.x / 2, at.y - size.y / 2) <= 10; // the middle of the map (geometry, not a wait)
   }, { lat: Number(lat), lng: Number(lng) });
   if (!ok) {
     const v = await h.view(this, map);
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected ${h.mapLabel(name)} to be centred on ${lat}, ${lng}. It is centred on ${v.centre.lat.toFixed(4)}, ${v.centre.lng.toFixed(4)}, zoom level ${v.zoom}.`,
       hint: 'Centred means within 10 pixels of the middle of the map at its zoom level.',
     });

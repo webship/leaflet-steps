@@ -58,6 +58,8 @@ for (const feature of run(`@must-fail and not @must-fail-cleanup and (${lane})`,
     const message = strip(last.result.error_message);
     if (!message.includes(wanted.trim())) { problems.push(`${where}: failed, but not with "${wanted.trim()}":\n      ${message.split('\n').slice(0, 3).join('\n      ')}`); continue; }
     if (!/Hint:/.test(message)) { problems.push(`${where}: the failure carries no hint:\n      ${message.split('\n')[0]}`); continue; }
+    if (!/Page:/.test(message)) { problems.push(`${where}: the failure names no page:\n      ${message.split('\n')[0]}`); continue; }
+    if (/Call log:|\n\s+at .+:\d+:\d+/.test(message)) { problems.push(`${where}: the failure shows a call log or a stack:\n      ${message.split('\n')[0]}`); continue; }
     console.log(`  fails as it must: ${scenario.name}\n      ${message.split('\n')[0].trim()}`);
   }
 }

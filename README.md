@@ -27,8 +27,10 @@ with the same library, whatever the site is built with, so the pack covers what 
 
 Every step waits on the map's own signals before it reads: the tiles in view loaded, no zoom animation, nothing
 dragging the map, and the map at the same place on two reads in a row. The waits are webship-js's own (`pollPage`, the
-World's `smartSettle()`, `setChecked` for the layers control), within the budget `minWaitTime.page`. No step sleeps,
-and none waits for the network to go quiet.
+World's `smartSettle()`, `setChecked` for the layers control), and every click, pointer move and wait has the same
+budget, from configuration: `WEBSHIP_LEAFLET_WAIT` (seconds), then `worldParameters.leaflet.wait` (seconds), then
+`minWaitTime.page` (milliseconds), then 10 seconds. No step sleeps, none has a time written in its code, and none waits
+for the network to go quiet. A click or a pointer move that cannot be done says why, with the page and a hint.
 
 No step phrase names the library: a scenario reads `When I zoom in on the map`, `When I open the popup of the marker
 "Paris"` and `Then the map view should show the place 48.8566, 2.3522`.
@@ -124,6 +126,8 @@ worldParameters: {
   // The test app has no accounts.
   users: {},
   minWaitTime: { page: 10000, before_scenario: 0, after_scenario: 0, before_step: 0, after_step: 0 },
+  // Or a budget for the map steps alone, in seconds (WEBSHIP_LEAFLET_WAIT wins over it):
+  // leaflet: { wait: 10 },
   // … webship-js's own parameters (screenshot …)
 },
 ```
@@ -250,8 +254,8 @@ What a person sees is read from the page. Three things are not in the page: the 
 view, and the names of shapes. For those the steps reach the map object, the way the page's own code does:
 
 - a global variable that holds it (`var map = L.map(…)` in a classic script), or
-- the library loaded as a global script (`window.L`): the steps then find the map that handles one harmless event sent
-  to its element (a key released).
+- the library loaded as a global script (`window.L`): the steps then press Shift on the map once, a real key press
+  that does nothing on a map, and note which map handles it.
 
 A page that bundles the library as a module and keeps the map to itself gives no way to it: the steps that need it
 fail with a message that says so. Keep the map in a global variable in the test build (`window.map = map`).
@@ -264,7 +268,7 @@ fail with a message that says so. Keep the map in a global variable in the test 
   that does not load fails `the map should be shown`. Serve a small tile set (or drawn tiles, as the test app does)
   from the site under test.
 - **Waits are the map's own**: a step that zooms, drags or switches a layer waits until the map is at rest; one that
-  reads waits until what it expects is there, at most `minWaitTime.page`.
+  reads waits until what it expects is there, at most the wait budget (`leaflet.wait`, else `minWaitTime.page`).
 
 ## What a map does that a suite meets
 

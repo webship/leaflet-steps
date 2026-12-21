@@ -8,14 +8,14 @@
 // the tiles of the new base layer loaded.
 
 const { Then, When } = require('@cucumber/cucumber');
-const { friendly, setChecked } = require('webship-js/tests/step-definitions/webship');
+const { setChecked } = require('webship-js/tests/step-definitions/webship');
 const h = require('./map-helpers');
 
 /** The layers control of a map, or a friendly failure. */
 async function choices(world, map) {
   const found = await h.layerChoices(world, map);
   if (!found) {
-    throw friendly({ message: `${h.capital(h.mapLabel(map.name))} has no layers control.`, hint: 'The map was made without a layers control, or it is on another map of the page.' });
+    throw h.fail(world, { message: `${h.capital(h.mapLabel(map.name))} has no layers control.`, hint: 'The map was made without a layers control, or it is on another map of the page.' });
   }
   return found;
 }
@@ -27,7 +27,7 @@ async function entry(world, map, label, base) {
   const one = list.find((item) => h.same(item.name, label));
   if (!one) {
     const other = (base ? all.overlays : all.base).find((item) => h.same(item.name, label));
-    throw friendly({
+    throw h.fail(world, {
       message: `The layers control of ${h.mapLabel(map.name)} has no ${base ? 'base layer' : 'layer'} "${label}".`,
       hint: other
         ? `"${label}" is ${base ? 'a layer that is turned on and off' : 'a base layer: choose it'}.`
@@ -42,12 +42,15 @@ async function setEntry(world, map, label, base, on) {
   await h.settle(world, map, false);
   await entry(world, map, label, base);
   const control = map.locator.locator('.leaflet-control-layers').first();
-  await control.hover();
-  await h.until(world, map, ({ i }) => {
+  await h.act(world, 'open the layers control of', h.mapLabel(map.name), 'Is a popup over the layers control? Close it first: When I close the popup', (timeout) => control.hover({ timeout }));
+  const open = await h.until(world, map, ({ i }) => {
     const element = window.__webshipMapEls()[i].querySelector('.leaflet-control-layers');
     const list = element && element.querySelector('.leaflet-control-layers-list');
     return !!list && getComputedStyle(list).display !== 'none';
   });
+  if (!open) {
+    throw h.fail(world, { message: `The layers control of ${h.mapLabel(map.name)} did not open under the pointer.`, hint: 'A layers control made with collapsed: false is always open; one that opens on a click is not covered by this step.' });
+  }
   const section = control.locator(base ? '.leaflet-control-layers-base' : '.leaflet-control-layers-overlays');
   const input = section.locator('label').filter({ hasText: new RegExp(`^\\s*${h.clean(label).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i') }).locator('input').first();
   await setChecked(input, on, { timeout: h.budget(world) });
@@ -66,7 +69,7 @@ async function setEntry(world, map, label, base, on) {
  * Example #4: And I choose the "Dark" base layer on the map
  * Example #5: When I choose the "Streets" base layer
  */
-When(/^(?:I |we )?choose the "([^"]*)" base layer(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
+When(/^(?:I |we )*choose the "([^"]*)" base layer(?: on the (?:"([^"]*)" )?map)?$/, async function (label, name) {
   await setEntry(this, await h.findMap(this, name), label, true, true);
 });
 
@@ -79,7 +82,7 @@ When(/^(?:I |we )?choose the "([^"]*)" base layer(?: on the (?:"([^"]*)" )?map)?
  * Example #4: And I turn on the "Cycle paths" layer on the "Overview" map
  * Example #5: When I turn on the "Capitals" layer
  */
-When(/^(?:I |we )?turn (on|off) the "([^"]*)" layer(?: on the (?:"([^"]*)" )?map)?$/, async function (state, label, name) {
+When(/^(?:I |we )*turn (on|off) the "([^"]*)" layer(?: on the (?:"([^"]*)" )?map)?$/, async function (state, label, name) {
   await setEntry(this, await h.findMap(this, name), label, false, state === 'on');
 });
 
@@ -97,7 +100,7 @@ Then(/^the "([^"]*)" base layer(?: of the (?:"([^"]*)" )?map)? should( not)? be 
   const one = await entry(this, map, label, true);
   if (one.on === !!not) {
     const chosen = (await choices(this, map)).base.filter((item) => item.on).map((item) => item.name);
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected the "${label}" base layer ${not ? 'not ' : ''}to be chosen, but it is ${one.on ? '' : 'not '}chosen.`,
       hint: `The chosen base layer is ${h.listed(chosen)}.`,
     });
@@ -117,7 +120,7 @@ Then(/^the "([^"]*)" layer(?: of the (?:"([^"]*)" )?map)? should be (on|off)$/, 
   const map = await h.findMap(this, name);
   const one = await entry(this, map, label, false);
   if (one.on !== (state === 'on')) {
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected the "${label}" layer to be ${state}, but it is ${one.on ? 'on' : 'off'}.`,
       hint: 'A layer is on when its box in the layers control is ticked.',
     });
@@ -139,7 +142,7 @@ Then(/^the (?:"([^"]*)" )?map should offer the (base )?layers "([^"]*)"$/, async
   const have = (base ? all.base : all.overlays).map((item) => item.name);
   const wanted = h.items(list);
   if (have.length !== wanted.length || wanted.some((one, index) => !h.same(one, have[index]))) {
-    throw friendly({
+    throw h.fail(this, {
       message: `Expected ${h.mapLabel(name)} to offer the ${base ? 'base ' : ''}layers ${h.listed(wanted)}, in that order. It offers ${h.listed(have)}.`,
       hint: base ? 'Base layers are the backgrounds (radio buttons).' : 'Layers are the ones turned on and off (checkboxes).',
     });
