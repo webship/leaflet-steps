@@ -73,8 +73,11 @@ module.exports = {
       javascript: { mode: process.env.WEBSHIP_JS_ERROR_MODE || 'fail', levels: ['error'], beforeScenario: false, afterScenario: true },
       // The test app has no accounts: nobody signs in.
       users: {},
-      // page: the budget of each wait of the map steps (tiles loading, a zoom or a flight ending). 10 seconds
-      // leaves room for a slow tile server; keep it under webship-js's step timeout.
+      // The wait lengths of the step packs, in ms (webship-js's waitBudget; WEBSHIP_WAIT_LOOKUP, _STEP and _PAGE
+      // win). step is the budget of each wait of the map steps (tiles loading, a zoom or a flight ending, a click):
+      // 10 seconds leaves room for a slow tile server, under webship-js's step timeout. leaflet: { wait: 10 }
+      // (seconds) or WEBSHIP_LEAFLET_WAIT would give the map steps a budget of their own.
+      timeouts: { lookup: 5000, step: 10000, page: 30000 },
       minWaitTime: {
         page: 10000,
         before_scenario: 0,

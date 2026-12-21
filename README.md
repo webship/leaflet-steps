@@ -27,9 +27,10 @@ with the same library, whatever the site is built with, so the pack covers what 
 
 Every step waits on the map's own signals before it reads: the tiles in view loaded, no zoom animation, nothing
 dragging the map, and the map at the same place on two reads in a row. The waits are webship-js's own (`pollPage`, the
-World's `smartSettle()`, `setChecked` for the layers control), and every click, pointer move and wait has the same
-budget, from configuration: `WEBSHIP_LEAFLET_WAIT` (seconds), then `worldParameters.leaflet.wait` (seconds), then
-`minWaitTime.page` (milliseconds), then 10 seconds. No step sleeps, none has a time written in its code, and none waits
+World's `smartSettle()`, `clickLocator` for a click, `setChecked` for the layers control), and every click, pointer
+move and wait has the same budget, from configuration: `WEBSHIP_LEAFLET_WAIT` (seconds), then
+`worldParameters.leaflet.wait` (seconds), then webship-js's `waitBudget` (`WEBSHIP_WAIT_STEP`, then
+`worldParameters.timeouts.step` in milliseconds, 10 seconds by default). No step sleeps, none has a time written in its code, and none waits
 for the network to go quiet. A click or a pointer move that cannot be done says why, with the page and a hint.
 
 No step phrase names the library: a scenario reads `When I zoom in on the map`, `When I open the popup of the marker
@@ -111,8 +112,7 @@ npx init-webship-js
 ```
 
 **3. `cucumber.js`.** Add the pack's step definitions after webship-js's own, give the world its address, and give the
-map steps a wait budget of 10 seconds (`minWaitTime.page`; tiles after a zoom can take longer than webship-js's
-default of 3 seconds):
+map steps a wait budget (`timeouts.step`, 10 seconds by default; tiles after a zoom can take a while):
 
 ```javascript
 requireModule: ['tsx/cjs'],
@@ -125,7 +125,8 @@ worldParameters: {
   launchUrl: process.env.LAUNCH_URL || 'https://leafletsteps.ddev.site',
   // The test app has no accounts.
   users: {},
-  minWaitTime: { page: 10000, before_scenario: 0, after_scenario: 0, before_step: 0, after_step: 0 },
+  // The wait lengths of webship-js's waitBudget, in ms; the map steps use step.
+  timeouts: { lookup: 5000, step: 10000, page: 30000 },
   // Or a budget for the map steps alone, in seconds (WEBSHIP_LEAFLET_WAIT wins over it):
   // leaflet: { wait: 10 },
   // … webship-js's own parameters (screenshot …)

@@ -19,31 +19,36 @@
 //
 // Waits: every wait is webship-js's own. A probe of the page is polled with
 // webship-js's `pollPage` (it does not count its own polls as the page's
-// timers), within the budget `minWaitTime.page` of cucumber.js; an action is
-// followed by the World's `smartSettle()`; a checkbox or a radio of the layers
-// control is set with webship-js's `setChecked`. No step sleeps, and no step
-// waits on a time written in its code.
+// timers), within the wait budget (`budget()` below); an action is followed by
+// the World's `smartSettle()`; a click goes through webship-js's
+// `clickLocator`; a checkbox or a radio of the layers control is set with
+// webship-js's `setChecked`. No step sleeps, and no step waits on a time
+// written in its code.
 //
 // A map is at rest when its tiles in view are loaded, no zoom animation runs
 // (the zoom class of the map pane, the map's own flags), nothing drags it, and
 // its map pane is at the same place on two reads in a row.
 
-const { failure, humanize, pollPage } = require('webship-js/tests/step-definitions/webship');
+const {
+  failure, humanize, pollPage, waitBudget, clickLocator,
+} = require('webship-js/tests/step-definitions/webship');
 
 /** The element of a map: the container the library makes of the page's element. */
 const MAP_SELECTOR = '.leaflet-container';
 
 /**
- * The wait budget of one wait when nothing is configured: 10 seconds (tiles
- * after a zoom, a flight), well below webship-js's 45-second step timeout.
+ * Deprecated: no longer read. The wait budget falls back to webship-js's
+ * `waitBudget(world, 'step')` (`worldParameters.timeouts.step`, 10 seconds by
+ * default). Kept exported for 2.0.x; removed in 2.1.0.
  */
 const DEFAULT_WAIT = 10000;
 
 /**
- * The wait budget of one wait, from configuration: `WEBSHIP_LEAFLET_WAIT`
- * (seconds), then `worldParameters.leaflet.wait` (seconds) of cucumber.js,
- * then `minWaitTime.page` (milliseconds), then `DEFAULT_WAIT`. Waiting for
- * webship-js's own `waitBudget` (gap G2).
+ * The wait budget of one wait (milliseconds), from configuration:
+ * `WEBSHIP_LEAFLET_WAIT` (seconds), then `worldParameters.leaflet.wait`
+ * (seconds) of cucumber.js, then webship-js's `waitBudget(world, 'step')`
+ * (`WEBSHIP_WAIT_STEP`, `worldParameters.timeouts.step`, 10 seconds by
+ * default, kept below the step timeout).
  *
  * @param {object} world
  * @returns {number}
@@ -52,8 +57,7 @@ function budget(world) {
   const seconds = Number(process.env.WEBSHIP_LEAFLET_WAIT)
     || Number(world && world.parameters && world.parameters.leaflet && world.parameters.leaflet.wait);
   if (seconds > 0) return seconds * 1000;
-  const page = Number(world && world.minWaitTime && world.minWaitTime.page);
-  return page > 0 ? page : DEFAULT_WAIT;
+  return waitBudget(world, 'step');
 }
 
 /**
@@ -69,9 +73,11 @@ function fail(world, { message, hint, found }) {
 }
 
 /**
- * A press, a click or a pointer move through Playwright's actionability, within
- * the wait budget, that says what could not be done and why. The shape of
- * webship-js's `actOrExplain`, which it does not export yet (gap G3).
+ * A pointer move or a key press through Playwright's actionability, within the
+ * wait budget, that says what could not be done and why: the shape of
+ * webship-js's `actOrExplain`. A click goes through webship-js's
+ * `clickLocator` instead (see `click` below); webship-js has no export for a
+ * pointer move or a key press yet (webship/webship-js#790).
  *
  * @param {object} world
  * @param {string} what    - "click the marker", "zoom in on the map"...
@@ -85,6 +91,21 @@ async function act(world, what, target, hint, run) {
   } catch (error) {
     throw fail(world, { message: `Could not ${what} "${target}".`, found: humanize(error), hint });
   }
+}
+
+/**
+ * Clicks a located element with webship-js's `clickLocator`, within the wait
+ * budget: the one visible match, Playwright's actionability, and a failure
+ * that says why the click could not happen (nothing matches, hidden,
+ * disabled, what is on top), with the page and the hint.
+ *
+ * @param {object} world
+ * @param {import('playwright').Locator} locator
+ * @param {string} name  - What a person calls it ("Zoom in", "Paris").
+ * @param {string} hint  - The next thing to try.
+ */
+async function click(world, locator, name, hint) {
+  await clickLocator(world.page, locator, name, { world, timeout: budget(world), hint });
 }
 
 /** The middle of a bounding box, in page pixels. */
@@ -521,6 +542,7 @@ module.exports = {
   budget,
   fail,
   act,
+  click,
   middle,
   clean,
   listed,

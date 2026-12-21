@@ -1,6 +1,6 @@
 {
   "name": "@webship-js/leaflet-steps",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Cucumber step definitions for pages with Leaflet maps, a pack for webship-js (Playwright and Cucumber): the map shown and loaded, zoom in and out, markers counted and found in view, popups and tooltips read and closed, base layers and overlays switched in the layers control, GeoJSON shapes found and clicked, and the place the map view shows, each step waiting on the map's own signals (tiles loaded, the zoom animation and the pan over), never on a fixed time.",
   "main": "tests/step-definitions/map-helpers.js",
   "files": [
@@ -63,11 +63,11 @@
     "node": ">= 24.0"
   },
   "peerDependencies": {
-    "webship-js": "^2.0.21"
+    "webship-js": "^2.0.22"
   },
   "devDependencies": {
     "tsx": "^4.23.0",
-    "webship-js": "^2.0.21"
+    "webship-js": "^2.0.22"
   },
   "overrides": {
     "@cucumber/cucumber": "^12"
