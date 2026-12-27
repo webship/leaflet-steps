@@ -37,6 +37,8 @@
   }
   var mountains = shapes('/data/mountain-ranges.geojson');
   var rivers = shapes('/data/rivers.geojson').addTo(map);
+  // A background picture of the relief, drawn as an image overlay: it has a style and bounds, but it is not a shape.
+  L.imageOverlay('/data/relief.svg', [[43.5, 0], [52, 18]], { opacity: 0.6, interactive: false, alt: 'Relief' }).addTo(map);
 
   L.control.layers({ Light: light, Dark: dark }, { Capitals: capitalsLayer, 'Mountain ranges': mountains, Rivers: rivers }).addTo(map);
   L.control.scale().addTo(map);
