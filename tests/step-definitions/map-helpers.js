@@ -36,12 +36,6 @@ const {
 /** The element of a map: the container the library makes of the page's element. */
 const MAP_SELECTOR = '.leaflet-container';
 
-/**
- * Deprecated: no longer read. The wait budget falls back to webship-js's
- * `waitBudget(world, 'step')` (`worldParameters.timeouts.step`, 10 seconds by
- * default). Kept exported for 2.0.x; removed in 2.1.0.
- */
-const DEFAULT_WAIT = 10000;
 
 /**
  * The wait budget of one wait (milliseconds), from configuration:
@@ -179,6 +173,8 @@ function mapLabel(name) {
  *   press of Shift on the map, which does nothing on a map (see
  *   `reachMapObject`).
  *   The map found is kept on the element for the next reads.
+ * - `__webshipIsShape(layer)`: whether a layer is a shape (a vector path),
+ *   not a group and not an image, video or SVG overlay.
  * - `__webshipMapRest(element)`: what the page shows of the map's motion and
  *   tiles, and whether it is at rest (the same place as on the last read).
  */
@@ -194,6 +190,10 @@ async function mapProbe(world) {
       return [element.getAttribute('aria-label'), by, element.getAttribute('title'), element.id]
         .map((text) => String(text || '').replace(/\s+/g, ' ').trim());
     };
+    // A shape: a vector layer the map draws (a path), not a group of layers and not an image, video or SVG overlay
+    // (those have a URL and a style too).
+    window.__webshipIsShape = (layer) => typeof layer.setStyle === 'function' && typeof layer.eachLayer !== 'function'
+      && typeof layer.getBounds === 'function' && typeof layer.setUrl !== 'function';
     window.__webshipMapOf = (element) => {
       if (!element) return null;
       if (element.__webshipMap && element.__webshipMap._container === element) return element.__webshipMap;
@@ -527,7 +527,7 @@ async function shapes(world, map) {
     const named = [];
     const view = object.getBounds();
     object.eachLayer((layer) => {
-      if (typeof layer.setStyle !== 'function' || typeof layer.eachLayer === 'function' || typeof layer.getBounds !== 'function') return;
+      if (!window.__webshipIsShape(layer)) return;
       const props = (layer.feature && layer.feature.properties) || {};
       const name = String(props.name || props.title || props.label || (layer.options && layer.options.title) || '').trim();
       named.push({ name, inView: view.intersects(layer.getBounds()) });
@@ -538,7 +538,12 @@ async function shapes(world, map) {
 
 module.exports = {
   MAP_SELECTOR,
-  DEFAULT_WAIT,
+  /**
+   * Deprecated: no longer read. webship-js's `waitBudget(undefined, 'step')`
+   * (`WEBSHIP_WAIT_STEP`, 10 seconds by default), not a literal. Kept exported
+   * for 2.0.x; removed in 2.1.0. Use `budget(world)`.
+   */
+  get DEFAULT_WAIT() { return waitBudget(undefined, 'step'); },
   budget,
   fail,
   act,

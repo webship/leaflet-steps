@@ -53,7 +53,7 @@ Then(/^the (?:"([^"]*)" )?map should have (\d+|no) shapes?$/, async function (na
     if (!object) return element.querySelectorAll('.leaflet-overlay-pane svg path').length === expected;
     let shapes = 0;
     object.eachLayer((layer) => {
-      if (typeof layer.setStyle === 'function' && typeof layer.eachLayer !== 'function' && typeof layer.getBounds === 'function') shapes += 1;
+      if (window.__webshipIsShape(layer)) shapes += 1;
     });
     return shapes === expected;
   }, { n });
@@ -87,7 +87,7 @@ When(/^(?:I |we )*click the shape "([^"]*)"(?: on the (?:"([^"]*)" )?map)?$/, as
     let target = null;
     object.eachLayer((layer) => {
       const props = (layer.feature && layer.feature.properties) || {};
-      if (!target && typeof layer.setStyle === 'function' && typeof layer.eachLayer !== 'function'
+      if (!target && window.__webshipIsShape(layer)
         && norm(props.name || props.title || props.label || (layer.options && layer.options.title)) === norm(wanted)) target = layer;
     });
     const path = target && target._path;
