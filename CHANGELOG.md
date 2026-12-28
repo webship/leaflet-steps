@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.2 (2026-12-28)
+
+- No literal DEFAULT_WAIT; wait lengths come from the config (#6).
+- Image overlays are left out of the shape count (#6).
+- Needs webship-js ^2.0.25.
+
 ## 2.0.1 (2026-12-21)
 
 - The pack uses the step-pack helpers of webship-js 2.0.22 instead of its own copies (#3): a click goes through
